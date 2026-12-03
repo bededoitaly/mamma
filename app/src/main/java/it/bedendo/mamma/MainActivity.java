@@ -10,9 +10,19 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -37,6 +47,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -45,15 +56,21 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
 
-    private static final int BG = Color.parseColor("#F3F5F7");
-    private static final int INK = Color.parseColor("#10202E");
-    private static final int MUTED = Color.parseColor("#33475B");
-    private static final int NAVY = Color.parseColor("#0B3F6E");
-    private static final int GREEN_BG = Color.parseColor("#E3F1E6");
-    private static final int GREEN = Color.parseColor("#17502B");
-    private static final int AMBER_BG = Color.parseColor("#FFE9C7");
-    private static final int AMBER = Color.parseColor("#7A3400");
-    private static final int GREY_BG = Color.parseColor("#E4E8EC");
+    // "Space" look: dark sky, bright text, one neon colour per button.
+    private static final int BG = Color.parseColor("#070B1E");
+    private static final int BG_LOW = Color.parseColor("#1B1147");
+    private static final int CARD = Color.parseColor("#141C3F");
+    private static final int INK = Color.parseColor("#F4F7FF");
+    private static final int MUTED = Color.parseColor("#BCC8E6");
+    private static final int ACCENT = Color.parseColor("#5EE6FF");
+    private static final int GREEN_BG = Color.parseColor("#0C2E24");
+    private static final int GREEN = Color.parseColor("#7CF2B0");
+    private static final int AMBER_BG = Color.parseColor("#3A2606");
+    private static final int AMBER = Color.parseColor("#FFC561");
+    private static final int GREY_BG = Color.parseColor("#1A2244");
+    private static final int[] NEON = {
+            Color.parseColor("#5EE6FF"), Color.parseColor("#C9A2FF"),
+            Color.parseColor("#7CF2B0"), Color.parseColor("#FFC561")};
 
     private static final String AMPLIFIER_PACKAGE = "com.google.android.accessibility.soundamplifier";
     private static final String WHATSAPP_PACKAGE = "com.whatsapp";
@@ -113,11 +130,10 @@ public class MainActivity extends Activity {
 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        getWindow().setNavigationBarColor(BG_LOW);
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
+        scroll.setBackground(new SkyDrawable(getResources().getDisplayMetrics().density));
         scroll.setFillViewport(true);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -449,7 +465,7 @@ public class MainActivity extends Activity {
                     prefs.getString("c" + (i + 1) + "number", ""), true);
         }
 
-        root.addView(smallButton("Salva", NAVY, Color.WHITE, () -> {
+        root.addView(smallButton("Salva", ACCENT, BG, () -> {
             SharedPreferences.Editor editor = prefs.edit();
             editor.putString("name", name.getText().toString().trim());
             for (int i = 0; i < 3; i++) {
@@ -460,11 +476,11 @@ public class MainActivity extends Activity {
             toast("Salvato");
             show(HOME);
         }), topMargin(20));
-        root.addView(smallButton("Scegli la schermata principale", Color.WHITE, INK,
+        root.addView(smallButton("Scegli la schermata principale", CARD, INK,
                 () -> start(new Intent(Settings.ACTION_HOME_SETTINGS))), topMargin(12));
-        root.addView(smallButton("Impostazioni del telefono", Color.WHITE, INK,
+        root.addView(smallButton("Impostazioni del telefono", CARD, INK,
                 () -> start(new Intent(Settings.ACTION_SETTINGS))), topMargin(12));
-        root.addView(smallButton("Annulla", Color.WHITE, INK, () -> show(HOME)), topMargin(12));
+        root.addView(smallButton("Annulla", CARD, INK, () -> show(HOME)), topMargin(12));
     }
 
     private EditText field(String label, String value, boolean phone) {
@@ -507,16 +523,18 @@ public class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER_VERTICAL);
         button.setPadding(dp(12), dp(12), dp(12), dp(12));
         button.setMinimumHeight(dp(104));
-        button.setBackground(shape(Color.WHITE, dp(20), dp(3), NAVY));
+        int neon = NEON[(Integer.parseInt(number) - 1) % NEON.length];
+        button.setBackground(pressable(shape(CARD, dp(24), dp(3), neon)));
+        button.setElevation(dp(6));
         button.setClickable(true);
         button.setFocusable(true);
         button.setContentDescription(number + ", " + item.label);
         button.setOnClickListener(v -> item.action.run());
 
-        TextView badge = text(number, 46, true, Color.WHITE);
+        TextView badge = text(number, 46, true, BG);
         badge.setGravity(Gravity.CENTER);
         badge.setIncludeFontPadding(false);
-        badge.setBackground(shape(NAVY, dp(16), 0, NAVY));
+        badge.setBackground(shape(neon, dp(39), 0, neon));
         button.addView(badge, new LinearLayout.LayoutParams(dp(78), dp(78)));
 
         LinearLayout labels = new LinearLayout(this);
@@ -536,19 +554,19 @@ public class MainActivity extends Activity {
         button.setGravity(Gravity.CENTER_VERTICAL);
         button.setPadding(dp(12), dp(10), dp(12), dp(10));
         button.setMinimumHeight(dp(76));
-        button.setBackground(shape(INK, dp(20), 0, INK));
+        button.setBackground(pressable(shape(BG_LOW, dp(24), dp(3), INK)));
         button.setClickable(true);
         button.setFocusable(true);
         button.setContentDescription("0, Torna all'inizio");
         button.setOnClickListener(v -> show(HOME));
 
-        TextView badge = text("0", 34, true, INK);
+        TextView badge = text("0", 34, true, BG);
         badge.setGravity(Gravity.CENTER);
         badge.setIncludeFontPadding(false);
-        badge.setBackground(shape(Color.WHITE, dp(12), 0, Color.WHITE));
+        badge.setBackground(shape(INK, dp(28), 0, INK));
         button.addView(badge, new LinearLayout.LayoutParams(dp(56), dp(56)));
 
-        TextView label = text("Torna all'inizio", 25, true, Color.WHITE);
+        TextView label = text("Torna all'inizio", 25, true, INK);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         params.leftMargin = dp(16);
@@ -560,7 +578,7 @@ public class MainActivity extends Activity {
         TextView button = text(label, 21, true, ink);
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(12), dp(14), dp(12), dp(14));
-        button.setBackground(shape(background, dp(14), dp(2), NAVY));
+        button.setBackground(pressable(shape(background, dp(14), dp(2), ACCENT)));
         button.setClickable(true);
         button.setFocusable(true);
         button.setOnClickListener(v -> action.run());
@@ -584,6 +602,50 @@ public class MainActivity extends Activity {
             drawable.setStroke(strokeWidth, strokeColor);
         }
         return drawable;
+    }
+
+    /** Adds a visible flash when the button is touched. */
+    private Drawable pressable(Drawable content) {
+        return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#66FFFFFF")), content, null);
+    }
+
+    /** Night sky: a dark gradient with a fixed scattering of stars. */
+    private static class SkyDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float density;
+
+        SkyDrawable(float density) {
+            this.density = density;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            paint.setShader(new LinearGradient(0, b.top, 0, b.bottom, BG, BG_LOW, Shader.TileMode.CLAMP));
+            canvas.drawRect(b, paint);
+            paint.setShader(null);
+            Random random = new Random(7);
+            for (int i = 0; i < 90; i++) {
+                float x = b.left + random.nextFloat() * b.width();
+                float y = b.top + random.nextFloat() * b.height();
+                float radius = (0.6f + random.nextFloat() * 1.2f) * density;
+                paint.setColor(Color.argb(60 + random.nextInt(120), 255, 255, 255));
+                canvas.drawCircle(x, y, radius, paint);
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter filter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.OPAQUE;
+        }
     }
 
     private LinearLayout.LayoutParams topMargin(int marginDp) {
